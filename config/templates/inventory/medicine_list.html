@@ -1,0 +1,313 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+    <!-- Header, Branch Filter, Action Buttons & Search -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h3 class="mb-0">
+                <i class="bi bi-capsule-pill text-primary me-2"></i>Medicine Inventory
+                {% if not is_admin and user_branch %}
+                    <span class="badge bg-primary fs-6 ms-2">{{ user_branch.name }}</span>
+                {% endif %}
+            </h3>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <!-- Admin Branch Filter Dropdown -->
+            {% if is_admin %}
+            <form method="GET" class="d-flex align-items-center">
+                <select name="branch" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Branches</option>
+                    {% for b in branches %}
+                        <option value="{{ b.id }}" {% if selected_branch_id == b.id|stringformat:"s" %}selected{% endif %}>
+                            {{ b.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% endif %}
+
+            <!-- Stock Transfer & Export CSV Buttons -->
+            <a href="{% url 'stock_transfer' %}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-arrow-left-right"></i> Stock Transfer
+            </a>
+            <a href="{% url 'export_inventory_csv' %}" class="btn btn-outline-success btn-sm">
+                <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
+            </a>
+
+            <!-- Live Autocomplete Search -->
+            <div class="position-relative" style="width: 300px;">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                    <input type="text" id="invSearchInput" class="form-control" autocomplete="off" placeholder="Search medicine, generic or company...">
+                    <button type="button" id="invClearBtn" class="btn btn-outline-secondary d-none" onclick="clearInvSearch()">
+                        <i class="bi bi-arrow-left"></i> Back
+                    </button>
+                </div>
+                <div id="invSuggestionBox" class="list-group position-absolute w-100 shadow d-none" style="z-index: 1050; max-height: 240px; overflow-y: auto; top: 100%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Left Side: Add / Edit Medicine Form -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-header {% if edit_medicine %}bg-warning text-dark{% else %}bg-primary text-white{% endif %}">
+                    <h6 class="mb-0">
+                        <i class="bi {% if edit_medicine %}bi-pencil-square{% else %}bi-plus-circle{% endif %} me-1"></i>
+                        {% if edit_medicine %}Edit Medicine{% else %}Add New Medicine{% endif %}
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{% if edit_medicine %}{% url 'medicine_update' edit_medicine.id %}{% else %}{% url 'medicine_create' %}{% endif %}">
+                        {% csrf_token %}
+
+                        {% if is_admin %}
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Select Branch *</label>
+                            <select name="branch" class="form-select form-select-sm" required>
+                                <option value="">-- Choose Branch --</option>
+                                {% for b in branches %}
+                                    <option value="{{ b.id }}" {% if edit_medicine and edit_medicine.branch_id == b.id %}selected{% endif %}>
+                                        {{ b.name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% else %}
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Branch</label>
+                            <input type="text" class="form-control form-control-sm bg-light fw-bold text-primary" value="{{ user_branch.name|default:'No Branch Assigned' }}" readonly>
+                        </div>
+                        {% endif %}
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Medicine Name *</label>
+                            <input type="text" name="name" value="{{ edit_medicine.name|default:'' }}" class="form-control form-control-sm" required placeholder="e.g. Napa Extra 500mg">
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Generic Name *</label>
+                            <input type="text" name="generic_name" value="{{ edit_medicine.generic_name|default:'' }}" class="form-control form-control-sm" required placeholder="e.g. Paracetamol + Caffeine">
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Choose Supplier (Company) *</label>
+                            <select name="supplier" class="form-select form-select-sm" required>
+                                <option value="">-- Select Company --</option>
+                                {% for sup in suppliers %}
+                                    <option value="{{ sup.id }}" {% if edit_medicine and edit_medicine.supplier_id == sup.id %}selected{% endif %}>
+                                        {{ sup.company_name|default:sup.name }} ({{ sup.name }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">Purchase Price *</label>
+                                <input type="number" step="0.01" name="purchase_price" value="{{ edit_medicine.purchase_price|default:'' }}" class="form-control form-control-sm" required placeholder="0.00">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">Selling Price *</label>
+                                <input type="number" step="0.01" name="selling_price" value="{{ edit_medicine.selling_price|default:'' }}" class="form-control form-control-sm" required placeholder="0.00">
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">Stock Quantity *</label>
+                                <input type="number" name="stock_quantity" value="{{ edit_medicine.stock_quantity|default:'' }}" class="form-control form-control-sm" required placeholder="0">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">Expiry Date *</label>
+                                <input type="date" name="expiry_date" value="{{ edit_medicine.expiry_date|date:'Y-m-d'|default:'' }}" class="form-control form-control-sm" required>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn {% if edit_medicine %}btn-warning{% else %}btn-success{% endif %} btn-sm w-100">
+                                {% if edit_medicine %}Update Medicine{% else %}Save Medicine{% endif %}
+                            </button>
+                            {% if edit_medicine %}
+                                <a href="{% url 'medicine_list' %}" class="btn btn-secondary btn-sm">Cancel</a>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side: Medicine Inventory Table -->
+        <div class="col-md-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Available Stock & Medicines</h6>
+                    <span class="badge bg-info text-dark" id="invCountBadge">Total: {{ medicines|length }}</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover align-middle mb-0" id="inventoryTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 45px;">SL</th>
+                                <th>Medicine & Generic</th>
+                                <th>Branch</th>
+                                <th>Company</th>
+                                <th>Price (Buy/Sell)</th>
+                                <th>Stock</th>
+                                <th>Expiry</th>
+                                <th style="width: 110px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for med in medicines %}
+                            <tr class="med-row"
+                                data-name="{{ med.name }}"
+                                data-generic="{{ med.generic_name|default:'' }}"
+                                data-company="{% if med.supplier %}{{ med.supplier.company_name|default:med.supplier.name }}{% endif %}"
+                                data-price="{{ med.selling_price }}"
+                                data-stock="{{ med.stock_quantity }}">
+                                <td>{{ forloop.counter }}</td>
+                                <td>
+                                    <strong>{{ med.name }}</strong><br>
+                                    <small class="text-muted">{{ med.generic_name|default:"-" }}</small>
+                                </td>
+                                <td><span class="badge bg-secondary">{{ med.branch.name|default:"Unassigned" }}</span></td>
+                                <td>{% if med.supplier %}{{ med.supplier.company_name|default:med.supplier.name }}{% else %}-{% endif %}</td>
+                                <td class="small">
+                                    Buy: {{ med.purchase_price }}<br>
+                                    <strong class="text-primary">Sell: {{ med.selling_price }}</strong>
+                                </td>
+                                <td>
+                                    {% if med.stock_quantity == 0 %}
+                                        <span class="badge bg-danger">Out of Stock</span>
+                                    {% elif med.stock_quantity <= 10 %}
+                                        <span class="badge bg-warning text-dark">Low: {{ med.stock_quantity }}</span>
+                                    {% else %}
+                                        <span class="badge bg-success">{{ med.stock_quantity }} pcs</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small">{{ med.expiry_date|date:"d M Y" }}</td>
+                                <td>
+                                    <a href="{% url 'medicine_update' med.id %}" class="btn btn-warning btn-sm" title="Edit"><i class="bi bi-pencil"></i></a>
+                                    <a href="{% url 'medicine_delete' med.id %}" class="btn btn-danger btn-sm" title="Delete" onclick="return confirm('Delete this medicine?')"><i class="bi bi-trash"></i></a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4">No medicines found for this branch.</td>
+                            </tr>
+                            {% endfor %}
+                            <tr id="noMedMatchRow" class="d-none">
+                                <td colspan="8" class="text-center text-muted py-4">No matching medicine found.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+const invInput = document.getElementById('invSearchInput');
+const invClearBtn = document.getElementById('invClearBtn');
+const invBox = document.getElementById('invSuggestionBox');
+const medRows = document.querySelectorAll('.med-row');
+const noMedMatchRow = document.getElementById('noMedMatchRow');
+const invCountBadge = document.getElementById('invCountBadge');
+
+invInput.addEventListener('keyup', function() {
+    const query = this.value.toLowerCase().trim();
+    let visibleCount = 0;
+    invBox.innerHTML = '';
+
+    if (query.length > 0) {
+        invClearBtn.classList.remove('d-none');
+    } else {
+        invClearBtn.classList.add('d-none');
+        invBox.classList.add('d-none');
+    }
+
+    medRows.forEach(function(row) {
+        const name = row.dataset.name || '';
+        const generic = row.dataset.generic || '';
+        const company = row.dataset.company || '';
+        const price = row.dataset.price || '0';
+        const stock = row.dataset.stock || '0';
+
+        const isMatch = name.toLowerCase().includes(query) ||
+                        generic.toLowerCase().includes(query) ||
+                        company.toLowerCase().includes(query);
+
+        if (isMatch) {
+            row.style.display = '';
+            visibleCount++;
+
+            if (query.length > 0) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 small';
+
+                const stockBadge = parseInt(stock) > 0
+                    ? '<span class="badge bg-success">Stock: ' + stock + '</span>'
+                    : '<span class="badge bg-danger">Out</span>';
+
+                btn.innerHTML =
+                    '<div><strong>' + name + '</strong> <span class="text-muted">(' + generic + ')</span><br>' +
+                    '<small class="text-primary">' + (company || 'No Supplier') + ' — ' + price + ' BDT</small></div>' +
+                    stockBadge;
+
+                btn.onclick = function() {
+                    invInput.value = name;
+                    invBox.classList.add('d-none');
+                    filterExactMed(name.toLowerCase());
+                };
+                invBox.appendChild(btn);
+            }
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    if (query.length > 0 && visibleCount > 0) {
+        invBox.classList.remove('d-none');
+    } else {
+        invBox.classList.add('d-none');
+    }
+
+    if (medRows.length > 0) {
+        noMedMatchRow.classList.toggle('d-none', visibleCount > 0);
+    }
+    invCountBadge.textContent = 'Total: ' + visibleCount;
+});
+
+function filterExactMed(val) {
+    let count = 0;
+    medRows.forEach(function(row) {
+        const medName = (row.dataset.name || '').toLowerCase();
+        if (medName === val) {
+            row.style.display = '';
+            count++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    invCountBadge.textContent = 'Total: ' + count;
+}
+
+document.addEventListener('click', function(e) {
+    if (!invInput.contains(e.target) && !invBox.contains(e.target)) {
+        invBox.classList.add('d-none');
+    }
+});
+
+function clearInvSearch() {
+    invInput.value = '';
+    invBox.classList.add('d-none');
+    invInput.dispatchEvent(new Event('keyup'));
+    invInput.focus();
+}
+</script>
+{% endblock %}

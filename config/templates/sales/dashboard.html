@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+    <h3 class="mb-4">Pharmacy Dashboard</h3>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card bg-primary text-white p-3 shadow-sm">
+                <h6>Total Medicines</h6>
+                <h3>{{ total_medicines }}</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-success text-white p-3 shadow-sm">
+                <h6>Today's Sales</h6>
+                <h3>{{ today_sales }} BDT</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-danger text-white p-3 shadow-sm">
+                <h6>Total Customer Due</h6>
+                <h3>{{ total_due }} BDT</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm p-3 mb-4">
+        <h5 class="mb-3">Last 7 Days Sales Analytics</h5>
+        <canvas id="salesChart" height="90"></canvas>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="card shadow-sm p-3">
+                <h5 class="text-danger">Low Stock Alert (&le; 10 pcs)</h5>
+                <ul class="list-group list-group-flush">
+                    {% for m in low_stock_medicines %}
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>{{ m.name }} ({{ m.branch.name|default:"Main" }})</span>
+                            <span class="badge bg-danger">{{ m.stock_quantity }} left</span>
+                        </li>
+                    {% empty %}
+                        <li class="list-group-item text-muted">All medicines are sufficiently stocked.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card shadow-sm p-3">
+                <h5 class="text-warning">Expiring Soon (Within 30 Days)</h5>
+                <ul class="list-group list-group-flush">
+                    {% for m in expiring_soon %}
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>{{ m.name }}</span>
+                            <span class="badge bg-warning text-dark">{{ m.expiry_date }}</span>
+                        </li>
+                    {% empty %}
+                        <li class="list-group-item text-muted">No medicines expiring soon.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('salesChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ chart_labels|safe }},
+            datasets: [{
+                label: 'Daily Sales (BDT)',
+                data: {{ chart_sales_data|safe }},
+                backgroundColor: 'rgba(13, 110, 253, 0.75)',
+                borderColor: 'rgba(13, 110, 253, 1)',
+                borderWidth: 1,
+                borderRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+</script>
+{% endblock %}

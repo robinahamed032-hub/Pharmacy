@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h3 class="mb-0"><i class="bi bi-people-fill text-primary me-2"></i>Staff & Salesman List</h3>
+        <div class="d-flex gap-2">
+            <a href="{% url 'salesman_report' %}" class="btn btn-outline-dark btn-sm">
+                <i class="bi bi-bar-chart-line me-1"></i>Salesman Sales Report
+            </a>
+            <a href="{% url 'register' %}" class="btn btn-primary btn-sm">
+                <i class="bi bi-person-plus me-1"></i>Add New Staff
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">Registered Staff & Roles</h6>
+            <span class="badge bg-info text-dark">Total: {{ profiles|length }}</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>SL</th>
+                        <th>Name & Username</th>
+                        <th>Branch</th>
+                        <th>Current Role</th>
+                        <th>Update Role / Branch</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in profiles %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td>
+                            <strong>{{ p.user.first_name|default:p.user.username }}</strong><br>
+                            <small class="text-muted">@{{ p.user.username }} {% if p.phone %}| {{ p.phone }}{% endif %}</small>
+                        </td>
+                        <td>{{ p.branch.name|default:"Main" }}</td>
+                        <td>
+                            {% if p.role == 'ADMIN' %}
+                                <span class="badge bg-danger">Admin</span>
+                            {% elif p.role == 'MANAGER' %}
+                                <span class="badge bg-warning text-dark">Manager</span>
+                            {% elif p.role == 'PHARMACIST' %}
+                                <span class="badge bg-info text-dark">Pharmacist</span>
+                            {% else %}
+                                <span class="badge bg-primary">Salesman</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="POST" class="d-flex gap-1 flex-wrap">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="update_role">
+                                <input type="hidden" name="profile_id" value="{{ p.id }}">
+                                <select name="role" class="form-select form-select-sm" style="width: 120px;">
+                                    {% for val, label in role_choices %}
+                                        <option value="{{ val }}" {% if p.role == val %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                                <select name="branch" class="form-select form-select-sm" style="width: 120px;">
+                                    <option value="">Main</option>
+                                    {% for b in branches %}
+                                        <option value="{{ b.id }}" {% if p.branch_id == b.id %}selected{% endif %}>{{ b.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+                            </form>
+                        </td>
+                        <td>
+                            <form method="POST" class="d-inline" onsubmit="return confirm('Remove this staff?')">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="delete_staff">
+                                <input type="hidden" name="profile_id" value="{{ p.id }}">
+                                <button type="submit" class="btn btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

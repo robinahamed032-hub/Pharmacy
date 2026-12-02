@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+    <!-- Header & Google-Style Instant Autocomplete Search -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0"><i class="bi bi-truck text-primary me-2"></i>Supplier Management</h3>
+
+        <div class="position-relative" style="width: 360px;">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" id="liveSearchInput" class="form-control" autocomplete="off" placeholder="Start typing company, contact or phone...">
+                <button type="button" id="clearSearchBtn" class="btn btn-outline-secondary d-none" onclick="clearSearch()">
+                    <i class="bi bi-arrow-left"></i> Back
+                </button>
+            </div>
+            <!-- Live Suggestion Dropdown -->
+            <div id="suggestionBox" class="list-group position-absolute w-100 shadow-sm d-none" style="z-index: 1050; max-height: 220px; overflow-y: auto; top: 100%;"></div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Left Side: Add / Edit Form Card -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-header {% if edit_supplier %}bg-warning text-dark{% else %}bg-primary text-white{% endif %}">
+                    <h6 class="mb-0">
+                        <i class="bi {% if edit_supplier %}bi-pencil-square{% else %}bi-plus-circle{% endif %} me-1"></i>
+                        {% if edit_supplier %}Edit Supplier{% else %}Add New Supplier{% endif %}
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{% if edit_supplier %}{% url 'supplier_edit' edit_supplier.id %}{% else %}{% url 'supplier_list' %}{% endif %}">
+                        {% csrf_token %}
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Company Name *</label>
+                            <input type="text" name="company_name" value="{{ edit_supplier.company_name|default:'' }}" class="form-control form-control-sm" required placeholder="e.g. Square Pharmaceuticals">
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Contact Name *</label>
+                            <input type="text" name="name" value="{{ edit_supplier.name|default:'' }}" class="form-control form-control-sm" required placeholder="e.g. Md. Karim">
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Phone *</label>
+                            <input type="text" name="phone" value="{{ edit_supplier.phone|default:'' }}" class="form-control form-control-sm" required placeholder="017XXXXXXXX">
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Due Amount (BDT)</label>
+                            <input type="number" step="0.01" name="due_amount" value="{{ edit_supplier.due_amount|default:'0.00' }}" class="form-control form-control-sm" placeholder="0.00">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Address</label>
+                            <textarea name="address" class="form-control form-control-sm" rows="2" placeholder="Depot / Office address">{{ edit_supplier.address|default:'' }}</textarea>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn {% if edit_supplier %}btn-warning{% else %}btn-success{% endif %} btn-sm w-100">
+                                {% if edit_supplier %}Update Supplier{% else %}Save Supplier{% endif %}
+                            </button>
+                            {% if edit_supplier %}
+                                <a href="{% url 'supplier_list' %}" class="btn btn-secondary btn-sm">Cancel</a>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side: Supplier Table Card -->
+        <div class="col-md-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Registered Suppliers</h6>
+                    <span class="badge bg-info text-dark" id="supplierCount">Total: {{ suppliers|length }}</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover align-middle mb-0" id="supplierTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 50px;">SL</th>
+                                <th>Company Name</th>
+                                <th>Contact Name</th>
+                                <th>Phone</th>
+                                <th>Due Amount</th>
+                                <th>Address</th>
+                                <th style="width: 125px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in suppliers %}
+                            <tr class="supplier-row" data-company="{{ s.company_name|default:'' }}" data-contact="{{ s.name }}" data-phone="{{ s.phone }}">
+                                <td>{{ forloop.counter }}</td>
+                                <td><strong>{{ s.company_name|default:"-" }}</strong></td>
+                                <td>{{ s.name }}</td>
+                                <td>{{ s.phone }}</td>
+                                <td>
+                                    {% if s.due_amount and s.due_amount > 0 %}
+                                        <span class="badge bg-danger">{{ s.due_amount }} BDT</span>
+                                    {% else %}
+                                        <span class="badge bg-success">0.00 BDT</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ s.address|default:"-" }}</td>
+                                <td>
+                                    <a href="{% url 'supplier_edit' s.id %}" class="btn btn-warning btn-sm" title="Edit"><i class="bi bi-pencil"></i></a>
+                                    <a href="{% url 'supplier_delete' s.id %}" class="btn btn-danger btn-sm" title="Delete" onclick="return confirm('Delete this supplier?')"><i class="bi bi-trash"></i></a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">No suppliers found.</td>
+                            </tr>
+                            {% endfor %}
+                            <tr id="noMatchRow" class="d-none">
+                                <td colspan="7" class="text-center text-muted py-4">No matching supplier found.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+const searchInput = document.getElementById('liveSearchInput');
+const clearBtn = document.getElementById('clearSearchBtn');
+const suggestionBox = document.getElementById('suggestionBox');
+const rows = document.querySelectorAll('.supplier-row');
+const noMatchRow = document.getElementById('noMatchRow');
+const countBadge = document.getElementById('supplierCount');
+
+searchInput.addEventListener('keyup', function() {
+    const filter = this.value.toLowerCase().trim();
+    let visibleCount = 0;
+    suggestionBox.innerHTML = '';
+
+    if (filter.length > 0) {
+        clearBtn.classList.remove('d-none');
+    } else {
+        clearBtn.classList.add('d-none');
+        suggestionBox.classList.add('d-none');
+    }
+
+    rows.forEach(function(row) {
+        const company = row.dataset.company || '';
+        const contact = row.dataset.contact || '';
+        const phone = row.dataset.phone || '';
+
+        const match = company.toLowerCase().includes(filter) ||
+                      contact.toLowerCase().includes(filter) ||
+                      phone.toLowerCase().includes(filter);
+
+        if (match) {
+            row.style.display = '';
+            visibleCount++;
+
+            if (filter.length > 0) {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'list-group-item list-group-item-action py-1 px-2 small';
+                const displayName = company ? company : contact;
+                item.innerHTML = '<strong>' + displayName + '</strong> <span class="text-muted">(' + contact + ' - ' + phone + ')</span>';
+
+                item.onclick = function() {
+                    searchInput.value = displayName;
+                    suggestionBox.classList.add('d-none');
+                    filterExact(searchInput.value.toLowerCase());
+                };
+                suggestionBox.appendChild(item);
+            }
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    if (filter.length > 0 && visibleCount > 0) {
+        suggestionBox.classList.remove('d-none');
+    } else {
+        suggestionBox.classList.add('d-none');
+    }
+
+    if (rows.length > 0) {
+        noMatchRow.classList.toggle('d-none', visibleCount > 0);
+    }
+    countBadge.textContent = 'Total: ' + visibleCount;
+});
+
+function filterExact(val) {
+    let count = 0;
+    rows.forEach(function(row) {
+        const text = (row.dataset.company + ' ' + row.dataset.contact + ' ' + row.dataset.phone).toLowerCase();
+        if (text.includes(val)) {
+            row.style.display = '';
+            count++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    countBadge.textContent = 'Total: ' + count;
+}
+
+document.addEventListener('click', function(e) {
+    if (!searchInput.contains(e.target) && !suggestionBox.contains(e.target)) {
+        suggestionBox.classList.add('d-none');
+    }
+});
+
+function clearSearch() {
+    searchInput.value = '';
+    suggestionBox.classList.add('d-none');
+    searchInput.dispatchEvent(new Event('keyup'));
+    searchInput.focus();
+}
+</script>
+{% endblock %}

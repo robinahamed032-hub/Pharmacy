@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+    <!-- Header & Instant Autocomplete Search Bar -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h3 class="mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Sales History & Returns</h3>
+
+        <div class="position-relative" style="width: 380px;">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                <input type="text" id="salesSearchInput" class="form-control" autocomplete="off" placeholder="Search Invoice No, Customer Name or Phone...">
+                <button type="button" id="salesClearBtn" class="btn btn-outline-secondary d-none" onclick="clearSalesSearch()">
+                    <i class="bi bi-arrow-left"></i> Back
+                </button>
+            </div>
+            <!-- Live Suggestion Dropdown -->
+            <div id="salesSuggestionBox" class="list-group position-absolute w-100 shadow d-none" style="z-index: 1050; max-height: 240px; overflow-y: auto; top: 100%;"></div>
+        </div>
+    </div>
+
+    <!-- Sales Table Card -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <h6 class="mb-0"><i class="bi bi-receipt-cutoff me-1"></i>All Invoices</h6>
+            <span class="badge bg-info text-dark" id="salesCountBadge">Total Invoices: {{ sales|length }}</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle mb-0" id="salesTable">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 50px;">SL</th>
+                        <th>Invoice No</th>
+                        <th>Date & Time</th>
+                        <th>Customer</th>
+                        <th>Phone</th>
+                        <th>Grand Total</th>
+                        <th>Paid</th>
+                        <th>Due</th>
+                        <th style="width: 170px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sale in sales %}
+                    <tr class="sale-row"
+                        data-invoice="{{ sale.invoice_no }}"
+                        data-customer="{{ sale.customer.name|default:'Walk-in Customer' }}"
+                        data-phone="{{ sale.customer.phone|default:'' }}"
+                        data-total="{{ sale.grand_total }}"
+                        data-url="{% url 'invoice_detail' sale.invoice_no %}">
+                        <td>{{ forloop.counter }}</td>
+                        <td><strong class="text-primary">{{ sale.invoice_no }}</strong></td>
+                        <td class="small">{{ sale.created_at|date:"d M Y, h:i A" }}</td>
+                        <td>{{ sale.customer.name|default:"Walk-in Customer" }}</td>
+                        <td>{{ sale.customer.phone|default:"-" }}</td>
+                        <td class="fw-bold">{{ sale.grand_total }} BDT</td>
+                        <td class="text-success">{{ sale.paid_amount }} BDT</td>
+                        <td>
+                            {% if sale.due_amount > 0 %}
+                                <span class="badge bg-danger">{{ sale.due_amount }} BDT</span>
+                            {% else %}
+                                <span class="badge bg-success">Paid</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'invoice_detail' sale.invoice_no %}" class="btn btn-info btn-sm text-white" title="View Invoice">
+                                <i class="bi bi-eye"></i> View
+                            </a>
+                            <a href="{% url 'sale_return' sale.id %}" class="btn btn-warning btn-sm" title="Return Medicine">
+                                <i class="bi bi-arrow-return-left"></i> Return
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-4">No sales records found.</td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="noSaleMatchRow" class="d-none">
+                        <td colspan="9" class="text-center text-muted py-4">No matching invoice found.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+const salesInput = document.getElementById('salesSearchInput');
+const salesClearBtn = document.getElementById('salesClearBtn');
+const salesBox = document.getElementById('salesSuggestionBox');
+const saleRows = document.querySelectorAll('.sale-row');
+const noSaleMatchRow = document.getElementById('noSaleMatchRow');
+const salesCountBadge = document.getElementById('salesCountBadge');
+
+salesInput.addEventListener('keyup', function() {
+    const query = this.value.toLowerCase().trim();
+    let visibleCount = 0;
+    salesBox.innerHTML = '';
+
+    if (query.length > 0) {
+        salesClearBtn.classList.remove('d-none');
+    } else {
+        salesClearBtn.classList.add('d-none');
+        salesBox.classList.add('d-none');
+    }
+
+    saleRows.forEach(function(row) {
+        const invoice = row.dataset.invoice || '';
+        const customer = row.dataset.customer || '';
+        const phone = row.dataset.phone || '';
+        const total = row.dataset.total || '0';
+
+        const isMatch = invoice.toLowerCase().includes(query) ||
+                        customer.toLowerCase().includes(query) ||
+                        phone.toLowerCase().includes(query);
+
+        if (isMatch) {
+            row.style.display = '';
+            visibleCount++;
+
+            if (query.length > 0) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 small';
+                const phoneText = phone ? ' (' + phone + ')' : '';
+                btn.innerHTML =
+                    '<div><strong class="text-primary">' + invoice + '</strong> — ' + customer + '<span class="text-muted">' + phoneText + '</span></div>' +
+                    '<span class="badge bg-dark">' + total + ' BDT</span>';
+
+                btn.onclick = function() {
+                    salesInput.value = invoice;
+                    salesBox.classList.add('d-none');
+                    filterExactInvoice(invoice.toLowerCase());
+                };
+                salesBox.appendChild(btn);
+            }
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    if (query.length > 0 && visibleCount > 0) {
+        salesBox.classList.remove('d-none');
+    } else {
+        salesBox.classList.add('d-none');
+    }
+
+    if (saleRows.length > 0) {
+        noSaleMatchRow.classList.toggle('d-none', visibleCount > 0);
+    }
+    salesCountBadge.textContent = 'Total Invoices: ' + visibleCount;
+});
+
+function filterExactInvoice(val) {
+    let count = 0;
+    saleRows.forEach(function(row) {
+        const inv = (row.dataset.invoice || '').toLowerCase();
+        if (inv === val) {
+            row.style.display = '';
+            count++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    salesCountBadge.textContent = 'Total Invoices: ' + count;
+}
+
+document.addEventListener('click', function(e) {
+    if (!salesInput.contains(e.target) && !salesBox.contains(e.target)) {
+        salesBox.classList.add('d-none');
+    }
+});
+
+function clearSalesSearch() {
+    salesInput.value = '';
+    salesBox.classList.add('d-none');
+    salesInput.dispatchEvent(new Event('keyup'));
+    salesInput.focus();
+}
+</script>
+{% endblock %}

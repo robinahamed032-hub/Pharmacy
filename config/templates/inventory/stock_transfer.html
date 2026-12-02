@@ -1,0 +1,293 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h3 class="mb-0">
+            <i class="bi bi-arrow-left-right text-primary me-2"></i>Branch Stock Transfer
+            {% if user_branch %}
+                <span class="badge bg-primary fs-6 ms-2">{{ user_branch.name }}</span>
+            {% endif %}
+        </h3>
+        <a href="{% url 'medicine_list' %}" class="btn btn-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> Back to Inventory
+        </a>
+    </div>
+
+    <!-- Pending Transfer Requests Section -->
+    {% if pending_transfers %}
+    <div class="card shadow-sm border-warning mb-4">
+        <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+            <h6 class="mb-0 fw-bold"><i class="bi bi-hourglass-split me-1"></i> Pending Transfer Requests ({{ pending_transfers|length }})</h6>
+            <small>Source Branch Manager or Admin must approve to move stock</small>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle mb-0 table-sm">
+                <thead class="table-light">
+                    <tr>
+                        <th>Medicine</th>
+                        <th>From Branch (Provider)</th>
+                        <th>To Branch (Receiver)</th>
+                        <th>Qty</th>
+                        <th>Requested By</th>
+                        <th>Note</th>
+                        <th>Date</th>
+                        <th style="width: 170px;">Approval Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for req in pending_transfers %}
+                    <tr>
+                        <td><strong>{{ req.medicine_name }}</strong></td>
+                        <td><span class="badge bg-danger">{{ req.from_branch.name }}</span></td>
+                        <td><span class="badge bg-success">{{ req.to_branch.name }}</span></td>
+                        <td><strong>{{ req.quantity }} pcs</strong></td>
+                        <td class="small">{{ req.requested_by.username|default:"-" }}</td>
+                        <td class="small text-muted">{{ req.note|default:"-" }}</td>
+                        <td class="small">{{ req.transferred_at|date:"d M, h:i A" }}</td>
+                        <td>
+                            {% if is_admin or is_manager and req.from_branch == user_branch %}
+                                <a href="{% url 'approve_transfer' req.id %}" class="btn btn-success btn-sm" onclick="return confirm('Approve transfer of {{ req.quantity }} pcs {{ req.medicine_name }}?')">
+                                    <i class="bi bi-check-lg"></i> Approve
+                                </a>
+                                <a href="{% url 'reject_transfer' req.id %}" class="btn btn-outline-danger btn-sm" onclick="return confirm('Reject this request?')">
+                                    <i class="bi bi-x-lg"></i> Reject
+                                </a>
+                            {% else %}
+                                <span class="badge bg-secondary">Waiting for {{ req.from_branch.name }} Manager</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row">
+        <!-- Left: Request / Transfer Form -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white">
+                    <h6 class="mb-0">
+                        <i class="bi bi-send me-1"></i>
+                        {% if is_admin %}Direct Stock Transfer{% else %}Request Stock From Other Branch{% endif %}
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        {% csrf_token %}
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Quick Filter Medicine Option</label>
+                            <input type="text" id="dropdownFilterInput" class="form-control form-control-sm" placeholder="Type medicine name to filter list...">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Select Medicine & Source Branch *</label>
+                            <select name="medicine" id="medicineSelectBox" class="form-select form-select-sm" required>
+                                <option value="">-- Select Medicine & Source Branch --</option>
+                                {% for med in medicines %}
+                                    <option value="{{ med.id }}">
+                                        {{ med.name }} — [{{ med.branch.name|default:"Main" }}] (Available: {{ med.stock_quantity }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        {% if is_admin %}
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Destination Branch (To Branch) *</label>
+                            <select name="to_branch" class="form-select form-select-sm" required>
+                                <option value="">-- Select Target Branch --</option>
+                                {% for b in branches %}
+                                    <option value="{{ b.id }}">{{ b.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% else %}
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Receiving Branch (Your Branch)</label>
+                            <input type="text" class="form-control form-control-sm bg-light fw-bold text-success" value="{{ user_branch.name|default:'No Branch Assigned' }}" readonly>
+                        </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Quantity Needed *</label>
+                            <input type="number" name="quantity" min="1" class="form-control form-control-sm" required placeholder="Enter quantity">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Note / Reason (Optional)</label>
+                            <input type="text" name="note" class="form-control form-control-sm" placeholder="e.g. Urgent customer demand">
+                        </div>
+
+                        <button type="submit" class="btn btn-success btn-sm w-100">
+                            <i class="bi bi-check-circle me-1"></i>
+                            {% if is_admin %}Confirm Transfer{% else %}Send Transfer Request{% endif %}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Live Searchable All Branches Stock Overview -->
+        <div class="col-md-8 mb-4">
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h6 class="mb-0"><i class="bi bi-shop me-1"></i> All Branches Stock Check</h6>
+                    <div class="d-flex gap-2 align-items-center">
+                        <select id="stockBranchFilter" class="form-select form-select-sm" style="width: 150px;">
+                            <option value="">All Branches</option>
+                            {% for b in branches %}
+                                <option value="{{ b.name|lower }}">{{ b.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" id="stockTableSearch" class="form-control form-control-sm" style="width: 220px;" placeholder="Search medicine or generic...">
+                    </div>
+                </div>
+                <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+                    <table class="table table-bordered table-hover align-middle mb-0 table-sm">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>Branch</th>
+                                <th>Medicine Name</th>
+                                <th>Generic</th>
+                                <th>Company</th>
+                                <th>Available Stock</th>
+                                <th>Selling Price</th>
+                            </tr>
+                        </thead>
+                        <tbody id="allStockTableBody">
+                            {% for med in all_medicines %}
+                            <tr class="stock-item-row"
+                                data-branch="{{ med.branch.name|default:'unassigned'|lower }}"
+                                data-search="{{ med.name|lower }} {{ med.generic_name|default:''|lower }} {% if med.supplier %}{{ med.supplier.company_name|default:med.supplier.name|lower }}{% endif %}">
+                                <td><span class="badge bg-primary">{{ med.branch.name|default:"Unassigned" }}</span></td>
+                                <td><strong>{{ med.name }}</strong></td>
+                                <td class="small text-muted">{{ med.generic_name }}</td>
+                                <td class="small">{% if med.supplier %}{{ med.supplier.company_name|default:med.supplier.name }}{% else %}-{% endif %}</td>
+                                <td>
+                                    {% if med.stock_quantity == 0 %}
+                                        <span class="badge bg-danger">Out of Stock</span>
+                                    {% elif med.stock_quantity <= 10 %}
+                                        <span class="badge bg-warning text-dark">{{ med.stock_quantity }} pcs</span>
+                                    {% else %}
+                                        <span class="badge bg-success">{{ med.stock_quantity }} pcs</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small fw-bold">{{ med.selling_price }} BDT</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-3">No medicines available in any branch.</td>
+                            </tr>
+                            {% endfor %}
+                            <tr id="noStockSearchRow" class="d-none">
+                                <td colspan="6" class="text-center text-muted py-3">No matching medicine found across branches.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Transfer History -->
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-secondary text-white">
+                    <h6 class="mb-0"><i class="bi bi-clock-history me-1"></i> Transfer History (Approved & Rejected)</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm mb-0 align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Medicine</th>
+                                <th>From</th>
+                                <th>To</th>
+                                <th>Qty</th>
+                                <th>Status</th>
+                                <th>Requested / Approved By</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for t in transfers %}
+                            <tr>
+                                <td><strong>{{ t.medicine_name }}</strong></td>
+                                <td><span class="badge bg-danger">{{ t.from_branch.name }}</span></td>
+                                <td><span class="badge bg-success">{{ t.to_branch.name }}</span></td>
+                                <td>{{ t.quantity }} pcs</td>
+                                <td>
+                                    {% if t.status == 'APPROVED' %}
+                                        <span class="badge bg-success">Approved</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Rejected</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small">
+                                    Req: {{ t.requested_by.username|default:"-" }}<br>
+                                    By: {{ t.approved_by.username|default:"-" }}
+                                </td>
+                                <td class="small text-muted">{{ t.transferred_at|date:"d M Y, h:i A" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-3">No completed transfer history yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+const stockSearch = document.getElementById('stockTableSearch');
+const branchFilter = document.getElementById('stockBranchFilter');
+const stockRows = document.querySelectorAll('.stock-item-row');
+const noStockRow = document.getElementById('noStockSearchRow');
+
+function filterStockTable() {
+    const query = stockSearch.value.toLowerCase().trim();
+    const selectedBranch = branchFilter.value.toLowerCase().trim();
+    let visibleCount = 0;
+
+    stockRows.forEach(function(row) {
+        const text = row.dataset.search || '';
+        const branch = row.dataset.branch || '';
+
+        const matchText = text.includes(query);
+        const matchBranch = !selectedBranch || branch === selectedBranch;
+
+        if (matchText && matchBranch) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    if (stockRows.length > 0 && noStockRow) {
+        noStockRow.classList.toggle('d-none', visibleCount > 0);
+    }
+}
+
+stockSearch.addEventListener('keyup', filterStockTable);
+branchFilter.addEventListener('change', filterStockTable);
+
+const dropdownInput = document.getElementById('dropdownFilterInput');
+const medSelect = document.getElementById('medicineSelectBox');
+const allOptions = Array.from(medSelect.options);
+
+dropdownInput.addEventListener('keyup', function() {
+    const q = this.value.toLowerCase().trim();
+    medSelect.innerHTML = '';
+    allOptions.forEach(function(opt, idx) {
+        if (idx === 0 || opt.text.toLowerCase().includes(q)) {
+            medSelect.appendChild(opt);
+        }
+    });
+});
+</script>
+{% endblock %}

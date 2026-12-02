@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+    <div class="card shadow-sm border-0 p-4" style="max-width: 820px;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0"><i class="bi bi-arrow-return-left text-warning me-2"></i>Sales Return — {{ sale.invoice_no }}</h4>
+            <span class="badge bg-dark">Paid: {{ sale.paid_amount }} BDT | Due: {{ sale.due_amount }} BDT</span>
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Medicine</th>
+                            <th>Unit Price</th>
+                            <th>Sold Qty</th>
+                            <th>Returned</th>
+                            <th style="width: 130px;">Return Now</th>
+                            <th>Return Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in sale.items.all %}
+                        <tr>
+                            <td><strong>{{ item.medicine.name|default:"Deleted Medicine" }}</strong></td>
+                            <td>{{ item.unit_price }} BDT</td>
+                            <td>{{ item.quantity }}</td>
+                            <td>{{ item.returned_quantity }}</td>
+                            <td>
+                                <input type="number"
+                                       name="return_qty_{{ item.id }}"
+                                       class="form-control form-control-sm return-input"
+                                       data-price="{{ item.unit_price }}"
+                                       data-row="row_total_{{ item.id }}"
+                                       min="0"
+                                       max="{{ item.quantity }}"
+                                       value="0">
+                            </td>
+                            <td class="fw-bold text-danger" id="row_total_{{ item.id }}">0.00 BDT</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Live Refund Summary Box -->
+            <div class="alert alert-info d-flex justify-content-between align-items-center">
+                <span><strong>Total Return Value:</strong> <span id="grandReturnTotal" class="fs-5 fw-bold text-dark">0.00</span> BDT</span>
+                <small class="text-muted">(Due will be adjusted first; remaining amount will be refunded in cash)</small>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-warning fw-bold">
+                    <i class="bi bi-check-circle me-1"></i>Confirm Return & Update Accounts
+                </button>
+                <a href="{% url 'sales_history' %}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script type="text/javascript">
+const inputs = document.querySelectorAll('.return-input');
+const grandReturnEl = document.getElementById('grandReturnTotal');
+
+inputs.forEach(function(input) {
+    input.addEventListener('input', function() {
+        let total = 0;
+        inputs.forEach(function(inp) {
+            const qty = parseFloat(inp.value) || 0;
+            const price = parseFloat(inp.dataset.price) || 0;
+            const rowSum = qty * price;
+            document.getElementById(inp.dataset.row).innerText = rowSum.toFixed(2) + ' BDT';
+            total += rowSum;
+        });
+        grandReturnEl.innerText = total.toFixed(2);
+    });
+});
+</script>
+{% endblock %}

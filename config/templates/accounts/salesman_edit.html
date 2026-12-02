@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="mb-4">Edit Salesman: {{ profile.user.username }}</h2>
+<div class="card shadow-sm border-0 col-md-6 p-4">
+    <form method="POST">
+        {% csrf_token %}
+        <div class="mb-3"><label>Username</label><input type="text" name="username" value="{{ profile.user.username }}" class="form-control" required></div>
+        <div class="mb-3"><label>Email</label><input type="email" name="email" value="{{ profile.user.email }}" class="form-control"></div>
+        <div class="mb-3"><label>Phone</label><input type="text" name="phone" value="{{ profile.phone }}" class="form-control"></div>
+        <div class="mb-3"><label>New Password (Leave blank to keep current)</label><input type="password" name="password" class="form-control"></div>
+        <div class="form-check mb-3"><input type="checkbox" name="is_active" class="form-check-input" {% if profile.user.is_active %}checked{% endif %}><label class="form-check-label">Active Account</label></div>
+        <button type="submit" class="btn btn-success">Update</button>
+        <a href="{% url 'salesman_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+    <div class="card shadow-sm p-4" style="max-width: 750px;">
+        <h4 class="mb-3">{{ title }}</h4>
+        <form method="POST">
+            {% csrf_token %}
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Select Branch</label>
+                    <select name="branch" class="form-select" required>
+                        <option value="">-- Choose Branch --</option>
+                        {% for b in branches %}
+                            <option value="{{ b.id }}" {% if medicine.branch.id == b.id %}selected{% endif %}>{{ b.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Company / Supplier</label>
+                    <select name="supplier" class="form-select">
+                        <option value="">-- Choose Company / Supplier --</option>
+                        {% for s in suppliers %}
+                            <option value="{{ s.id }}" {% if medicine.supplier.id == s.id %}selected{% endif %}>
+                                {% if s.company_name %}{{ s.company_name }} ({{ s.name }}){% else %}{{ s.name }}{% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Medicine Name (Brand)</label>
+                    <input type="text" name="name" class="form-control" value="{{ medicine.name|default:'' }}" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Generic Name</label>
+                    <input type="text" name="generic_name" class="form-control" value="{{ medicine.generic_name|default:'' }}" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Batch No</label>
+                    <input type="text" name="batch_no" class="form-control" value="{{ medicine.batch_no|default:'' }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Barcode</label>
+                    <input type="text" name="barcode" class="form-control" value="{{ medicine.barcode|default:'' }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Purchase Price</label>
+                    <input type="number" step="0.01" name="purchase_price" class="form-control" value="{{ medicine.purchase_price|default:'' }}" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Selling Price</label>
+                    <input type="number" step="0.01" name="selling_price" class="form-control" value="{{ medicine.selling_price|default:'' }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Stock Quantity</label>
+                    <input type="number" name="stock_quantity" class="form-control" value="{{ medicine.stock_quantity|default:0 }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Damaged Quantity</label>
+                    <input type="number" name="damaged_quantity" class="form-control" value="{{ medicine.damaged_quantity|default:0 }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Expiry Date</label>
+                    <input type="date" name="expiry_date" class="form-control" value="{{ medicine.expiry_date|date:'Y-m-d' }}" required>
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save Medicine</button>
+                <a href="{% url 'medicine_list' %}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

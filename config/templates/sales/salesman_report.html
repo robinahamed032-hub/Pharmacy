@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h3 class="mb-0"><i class="bi bi-person-badge text-primary me-2"></i>Salesman-Wise Sales Report</h3>
+        <a href="{% url 'salesman_list' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-people me-1"></i>Back to Staff List
+        </a>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body py-2">
+            <form method="GET" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold mb-1">Filter by Salesman</label>
+                    <select name="salesman" class="form-select form-select-sm">
+                        <option value="">-- All Salesmen / Staff --</option>
+                        {% for sm in salesmen %}
+                            <option value="{{ sm.id }}" {% if selected_salesman_id == sm.id|stringformat:"s" %}selected{% endif %}>
+                                {{ sm.first_name|default:sm.username }} (@{{ sm.username }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold mb-1">From Date</label>
+                    <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold mb-1">To Date</label>
+                    <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+                    <a href="{% url 'salesman_report' %}" class="btn btn-secondary btn-sm">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Summary Table -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-dark text-white">
+            <h6 class="mb-0"><i class="bi bi-trophy me-1"></i>Salesman Performance Summary</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Salesman Name</th>
+                        <th>Role</th>
+                        <th>Total Invoices</th>
+                        <th>Total Sales</th>
+                        <th>Total Paid</th>
+                        <th>Total Due</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in summary_data %}
+                    <tr>
+                        <td><strong>{{ row.user.first_name|default:row.user.username }}</strong> <small class="text-muted">(@{{ row.user.username }})</small></td>
+                        <td><span class="badge bg-info text-dark">{{ row.role }}</span></td>
+                        <td><span class="badge bg-secondary">{{ row.invoices }} Bills</span></td>
+                        <td class="fw-bold text-primary">{{ row.total_amount }} BDT</td>
+                        <td class="text-success fw-bold">{{ row.total_paid }} BDT</td>
+                        <td class="text-danger fw-bold">{{ row.total_due }} BDT</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-3">No sales data found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Detailed Item-by-Item Sales Log -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-primary text-white">
+            <h6 class="mb-0"><i class="bi bi-list-check me-1"></i>Detailed Medicines Sold by Salesman</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date & Time</th>
+                        <th>Salesman</th>
+                        <th>Invoice No</th>
+                        <th>Sold Medicines (Item × Qty)</th>
+                        <th>Bill Total</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sale in sales %}
+                    <tr>
+                        <td class="small">{{ sale.created_at|date:"d M Y, h:i A" }}</td>
+                        <td><strong>{{ sale.salesman.first_name|default:sale.salesman.username }}</strong></td>
+                        <td><strong class="text-primary">{{ sale.invoice_no }}</strong></td>
+                        <td>
+                            <ul class="mb-0 ps-3 small">
+                                {% for item in sale.items.all %}
+                                    <li><strong>{{ item.medicine.name|default:"Deleted" }}</strong> — {{ item.quantity }} pcs ({{ item.total_price }} BDT)</li>
+                                {% endfor %}
+                            </ul>
+                        </td>
+                        <td class="fw-bold">{{ sale.grand_total }} BDT</td>
+                        <td><a href="{% url 'invoice_detail' sale.invoice_no %}" class="btn btn-info btn-sm text-white"><i class="bi bi-eye"></i> Invoice</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">No invoices found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
